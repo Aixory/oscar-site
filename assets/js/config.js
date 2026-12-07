@@ -20,6 +20,10 @@ Oscar.config = {
     medium: "assets/img/hero/oscar-banner-1200.webp",
     small: "assets/img/hero/oscar-banner-mobile.webp", smallWidth: 700, smallHeight: 793
   },
+  // Second button on every piece's page: "buy" (buy on WhatsApp, the shop calls back to finish at the register or with delivery)
+  // or "fitting" (book a fitting for that piece). The bot can switch it (site_settings.product_button).
+  productButton: "buy",
+
   // The four full-screen category panels on the home page, two per screen: [category, the piece whose photo shows]
   homePanels: [["maxi", "gilded-brocade-corset-gown"], ["couture", "lavender-beaded-gown"], ["short", "gold-sequin-drape-mini"], ["suits", "beaded-fringe-suit"]],
 

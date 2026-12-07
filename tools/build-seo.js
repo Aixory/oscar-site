@@ -141,7 +141,7 @@ function mainHTML(pg) {
   }
   h += `      <nav class="seo-links" aria-label="הקולקציה" hidden><ul>`;
   h += `<li><a href="./">${BRAND}</a></li><li><a href="shop">הקולקציה</a></li>`;
-  h += CATS.map((c) => `<li><a href="shop-${c.id}">${esc(catLabel(c.id))}</a></li>`).join("");
+  h += CATS.filter((c) => pages.some((x) => x.key === "shop-" + c.id)).map((c) => `<li><a href="shop-${c.id}">${esc(catLabel(c.id))}</a></li>`).join("");
   h += `<li><a href="contact">ביקור ומדידה</a></li>`;
   h += linkList(pg.items || (pg.links === "all" ? PRODUCTS : []));
   h += `</ul></nav>\n    </div>\n    <noscript><div class="wrap" style="padding-block:2rem"><p>האתר צריך JavaScript כדי להציג את הקולקציה. This site needs JavaScript to show the collection.</p></div></noscript>\n    `;

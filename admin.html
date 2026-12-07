@@ -310,6 +310,18 @@ details.langs .lg { font-size: 12px; color: var(--muted); font-weight: 500; lett
   var LS = "oscar-panel-key";
   var LANGS = ["he", "en", "ar", "ru"];
   var CAT = { evening: "שמלות ערב", maxi: "מקסי", short: "מיני / מידי", modest: "צנוע בסטייל", couture: "Haute Couture", suits: "חליפות", jumpsuits: "אוברולים" };
+  var CAT_PARENT = { maxi: "evening", short: "evening", modest: "evening", couture: "evening" };
+  /* The menu categories come from the shop (the bot can add and rename them); sub-categories show under their main one */
+  function useCategories(list) {
+    if (!Array.isArray(list) || !list.length || typeof list[0] !== "object") return;
+    CAT = {}; CAT_PARENT = {};
+    list.forEach(function (c) {
+      var n = (c.name && (c.name.he || c.name.en)) || c.id;
+      CAT[c.id] = c.parent ? "· " + n : n;
+      if (c.parent) CAT_PARENT[c.id] = c.parent;
+    });
+  }
+  function inCat(p, id) { return p.categories.some(function (c) { return c === id || CAT_PARENT[c] === id; }); }
   var DEC = { sparkle: "נצנצים", snow: "שלג", confetti: "קונפטי", stars: "כוכבים", petals: "עלי כותרת", hearts: "לבבות", none: "בלי קישוט" };
   var DAYS = {
     he: ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "שבת"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -368,6 +380,7 @@ details.langs .lg { font-size: 12px; color: var(--muted); font-weight: 500; lett
   function load() {
     return api("bootstrap").then(function (data) {
       S = data;
+      useCategories(data.categories);
       $("#loading").hidden = true;
       $("#tabs").hidden = false;
       $("#undoBtn").hidden = false;
@@ -434,7 +447,7 @@ details.langs .lg { font-size: 12px; color: var(--muted); font-weight: 500; lett
     if (view.filter === "hidden" && p.active) return false;
     if (view.filter === "stock" && !(p.sold_out_all || p.low_stock)) return false;
     if (view.filter === "new" && !p.is_new) return false;
-    if (CAT[view.filter] && p.categories.indexOf(view.filter) < 0) return false;
+    if (CAT[view.filter] && !inCat(p, view.filter)) return false;
     if (!view.q) return true;
     var qn = view.q.replace(/^#/, "");
     if (/^\d+$/.test(qn)) return String(p.id) === qn;
@@ -805,7 +818,7 @@ details.langs .lg { font-size: 12px; color: var(--muted); font-weight: 500; lett
   }
   function saleScope(s) {
     if (s.scope === "all") return "כל החנות";
-    if (s.scope === "categories") return s.categories.map(function (c) { return CAT[c] || c; }).join(", ");
+    if (s.scope === "categories") return s.categories.map(function (c) { return String(CAT[c] || c).replace(/^· /, ""); }).join(", ");
     var names = s.product_slugs.map(function (sl) { var p = S.products.filter(function (x) { return x.slug === sl; })[0]; return p ? (p.name_he || p.name_en) : sl; });
     return names.length > 2 ? names.slice(0, 2).join(", ") + " ועוד " + (names.length - 2) : names.join(", ");
   }

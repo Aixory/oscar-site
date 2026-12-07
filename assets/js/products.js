@@ -11,10 +11,16 @@ Oscar.categories = [
   { id: "modest", key: "cat.modest", parent: "evening" },
   { id: "couture", key: "cat.couture", parent: "evening" },
   { id: "suits", key: "cat.suits" },
-  { id: "jumpsuits", key: "cat.jumpsuits" }
+  { id: "jumpsuits", key: "cat.jumpsuits" },
+  { id: "accessories", key: "cat.accessories", children: ["belts", "capes", "jackets"] },
+  { id: "belts", key: "cat.belts", parent: "accessories" },
+  { id: "capes", key: "cat.capes", parent: "accessories" },
+  { id: "jackets", key: "cat.jackets", parent: "accessories" }
 ];
-/* The side menu, in order. "sale" is every piece with a running discount. */
-Oscar.menu = ["evening", "suits", "jumpsuits", "sale"];
+/* The side menu, in order. "sale" is every piece with a running discount.
+   These are the built-in defaults: the live menu comes from site_settings.categories, which the bot edits,
+   and a category shows only once it has a piece. */
+Oscar.menu = ["evening", "suits", "jumpsuits", "accessories", "sale"];
 
 /* Lookbook on the home page: pieces that have a cut-out photo (background removed), in show order.
    bg is the stage colour behind the piece; dark: true puts light text on it.

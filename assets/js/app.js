@@ -94,11 +94,12 @@
     return O.menu.map(function (id) {
       if (id === "sale") return '<a href="#shop-sale">' + esc(t("cat.sale")) + "</a>";
       var c = O.data.category(id);
-      if (!c) return "";
-      if (!c.children) return '<a href="#shop-' + id + '">' + esc(t(c.key)) + "</a>";
+      if (!c || !catShown(id)) return "";
+      var kids = shownKids(c);
+      if (!kids.length) return '<a href="#shop-' + id + '">' + esc(t(c.key)) + "</a>";
       /* Beside the links, a cut-out of a piece from the category under the pointer */
       var used = {};
-      var shots = [id].concat(c.children).map(function (cid) {
+      var shots = [id].concat(kids).map(function (cid) {
         var look = lookFor(cid, used);
         return look ? '<img src="' + esc(O.cutout(look.slug, 640)) + '" alt="" width="' + look.w[0] + '" height="640" loading="lazy" decoding="async" data-pv="' + cid + '"' + (cid === id ? ' class="on"' : "") + ">" : "";
       }).join("");
@@ -106,7 +107,7 @@
         '<a href="#shop-' + id + '">' + esc(t(c.key)) + "</a>" +
         '<button type="button" class="nav-drop-btn" aria-expanded="false" aria-controls="drop-' + id + '" aria-label="' + esc(t("nav.sub", { name: t(c.key) })) + '">' + ICON.chevron + "</button>" +
         '<div class="nav-drop-panel" id="drop-' + id + '"><ul class="drop-list">' +
-          catLinks([id], "drop-all").replace(esc(t(c.key)), esc(t("cat.allEvening"))) + catLinks(c.children) + "</ul>" +
+          catLinks([id], "drop-all").replace(esc(t(c.key)), esc(viewAllLabel(c))) + catLinks(kids) + "</ul>" +
           (shots ? '<div class="drop-preview" aria-hidden="true">' + shots + "</div>" : "") +
         "</div>" +
       "</div>";
@@ -124,11 +125,12 @@
     return O.menu.map(function (id) {
       if (id === "sale") return '<li><a href="#shop-sale">' + esc(t("cat.sale")) + "</a></li>";
       var c = O.data.category(id);
-      if (!c) return "";
-      if (!c.children) return catLinks([id]);
+      if (!c || !catShown(id)) return "";
+      var kids = shownKids(c);
+      if (!kids.length) return catLinks([id]);
       return '<li class="menu-group"><div class="menu-group-head"><a href="#shop-' + id + '">' + esc(t(c.key)) + "</a>" +
         '<button type="button" class="icon-btn menu-sub-btn" aria-expanded="true" aria-controls="menu-sub-' + id + '" aria-label="' + esc(t("nav.sub", { name: t(c.key) })) + '">' + ICON.chevron + "</button></div>" +
-        '<ul class="menu-sub" id="menu-sub-' + id + '">' + catLinks(c.children) + "</ul></li>";
+        '<ul class="menu-sub" id="menu-sub-' + id + '">' + catLinks(kids) + "</ul></li>";
     }).join("");
   }
   /* Which photo leads: the plain-backdrop studio shot when a piece has one, so every grid reads as one shoot. */
@@ -198,8 +200,56 @@
     if (!th || th.decorations_on === false || !th.decoration || th.decoration === "none" || !hero || !O.decorations) { if (O.decorations) O.decorations.stop(); return; }
     O.decorations.start(hero, th.decoration, th.accent);
   }
+  /* The menu categories the owner set up through the bot (site_settings.categories): [{ id, parent, name: {he,en,ar,ru} }, ...] in menu order. */
+  function useCategories(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    var ids = {}, clean = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i] || {};
+      if (!/^[a-z][a-z0-9-]{1,30}$/.test(String(c.id || "")) || ids[c.id] || !c.name) return;
+      ids[c.id] = true;
+      clean.push({ id: c.id, parent: c.parent || null, name: c.name });
+    }
+    if (clean.some(function (c) { return c.parent && !ids[c.parent]; })) return;
+    O.categories = clean.map(function (c) {
+      var kids = clean.filter(function (k) { return k.parent === c.id; }).map(function (k) { return k.id; });
+      var out = { id: c.id, key: "cat." + c.id };
+      if (c.parent) out.parent = c.parent;
+      if (kids.length) out.children = kids;
+      return out;
+    });
+    O.menu = clean.filter(function (c) { return !c.parent; }).map(function (c) { return c.id; }).concat(["sale"]);
+    Object.keys(O.i18n.strings).forEach(function (lang) {
+      clean.forEach(function (c) { var n = c.name[lang] || c.name.en || c.name.he; if (n) O.i18n.strings[lang]["cat." + c.id] = String(n); });
+    });
+  }
+  /* Wording the owner changed through the bot (site_settings.texts). The designer credit and copyright never change. */
+  function lockedText(key) {
+    if (/credit|rights|copyright|designer|^pol\.ip$/i.test(key)) return true;
+    return Object.keys(O.i18n.strings).some(function (l) { return /AVI SHINI|©/i.test(String(O.i18n.strings[l][key] || "")); });
+  }
+  function useTexts(texts) {
+    if (!texts || typeof texts !== "object") return;
+    Object.keys(texts).forEach(function (key) {
+      var v = texts[key];
+      if (!v || typeof v !== "object" || lockedText(key)) return;
+      Object.keys(O.i18n.strings).forEach(function (lang) {
+        if (typeof v[lang] === "string" && v[lang].trim()) O.i18n.strings[lang][key] = v[lang];
+      });
+    });
+  }
+  /* A category shows in the menus only once it (or one of its sub-categories) has a piece */
+  function catShown(id) { return O.data.inCategory(id).length > 0; }
+  function shownKids(c) { return (c && c.children ? c.children : []).filter(catShown); }
+  function viewAllLabel(c) { return c.id === "evening" ? t("cat.allEvening") : t("cat.viewAll"); }
+
   function applySettings() {
     var S = O.data.settings || {};
+    useTexts(S.texts);
+    useCategories(S.categories);
+    if (Array.isArray(S.home_panels) && S.home_panels.length) C.homePanels = S.home_panels;
+    C.lookbookChoice = Array.isArray(S.lookbook) && S.lookbook.length ? S.lookbook : null;
+    if (S.product_button === "buy" || S.product_button === "fitting") C.productButton = S.product_button;
     if (Array.isArray(S.hero_products) && S.hero_products.length) C.heroProducts = S.hero_products;
     if (typeof S.hero_banner === "boolean") C.heroBannerOn = S.hero_banner;
     if (S.fitting_product) C.fittingProduct = S.fitting_product;
@@ -281,7 +331,7 @@
   }
 
   function renderFooter() {
-    var cats = catLinks(O.categories.map(function (c) { return c.id; })) + '<li><a href="#shop-sale">' + esc(t("cat.sale")) + "</a></li>";
+    var cats = catLinks(O.categories.map(function (c) { return c.id; }).filter(catShown)) + '<li><a href="#shop-sale">' + esc(t("cat.sale")) + "</a></li>";
     var th = activeTheme();
     var tester = previewTools()
       ? '<div class="theme-try tool-select"><label for="theme-try">' + esc(t("preview.themes")) + '</label><select id="theme-try"><option value="">' + esc(t("preview.themeNone")) + "</option>" +
@@ -470,11 +520,19 @@
      The piece in front is big; its neighbours wait at the sides. Drag, swipe, the arrows, the keyboard
      or the strip underneath move between them. The stage takes the colour of the piece in front. */
   function lookbookLooks() {
-    return (O.lookbook || []).map(function (l) {
-      var p = O.data.bySlug(l.slug);
-      return p && !soldOutAll(p) ? { look: l, p: p } : null;
+    var cut = {};
+    (O.lookbook || []).forEach(function (l) { cut[l.slug] = l; });
+    var order = C.lookbookChoice ? C.lookbookChoice : (O.lookbook || []).map(function (l) { return l.slug; });
+    return order.map(function (slug) {
+      var p = O.data.bySlug(slug);
+      if (!p || soldOutAll(p)) return null;
+      if (cut[slug]) return { look: cut[slug], p: p };
+      var img = (p.images || [])[leadPhoto(p)];
+      return img ? { look: { slug: slug, photo: img, w: [480, 825] }, p: p } : null;
     }).filter(Boolean);
   }
+  /* A piece's picture on the lookbook stage: its cut-out, or (for a piece without one) its photo */
+  function lookSrc(l, h) { return l.photo ? l.photo : O.cutout(l.slug, h); }
   function two(n) { return (n < 10 ? "0" : "") + n; }
   function sizeSpan(p) {
     var s = p.sizes || [];
@@ -496,15 +554,15 @@
     var i = ((O.state.lb || 0) % n + n) % n, x = looks[i];
     var figures = looks.map(function (y, k) {
       var l = y.look;
-      return '<figure class="lb-look" data-k="' + k + '"' + (k === i ? "" : ' aria-hidden="true"') + ">" +
-        '<img src="' + esc(O.cutout(l.slug, 1100)) + '" srcset="' + esc(O.cutout(l.slug, 640)) + " " + l.w[0] + "w, " + esc(O.cutout(l.slug, 1100)) + " " + l.w[1] + 'w"' +
+      return '<figure class="lb-look' + (l.photo ? " is-photo" : "") + '" data-k="' + k + '"' + (k === i ? "" : ' aria-hidden="true"') + ">" +
+        '<img src="' + esc(lookSrc(l, 1100)) + '"' + (l.photo ? "" : ' srcset="' + esc(O.cutout(l.slug, 640)) + " " + l.w[0] + "w, " + esc(O.cutout(l.slug, 1100)) + " " + l.w[1] + 'w"') +
         ' sizes="(min-width: 900px) 22vw, 44vw" width="' + l.w[1] + '" height="1100" alt="' + esc(tx(y.p.name) + ", " + tx(y.p.color)) + '"' +
         ' draggable="false" decoding="async"' + (Math.abs(k - i) > 2 ? ' loading="lazy"' : "") + "></figure>";
     }).join("");
     var strip = looks.map(function (y, k) {
       return '<button type="button" class="lb-thumb" data-lb="' + k + '"' + (k === i ? ' aria-current="true"' : "") +
         ' aria-label="' + esc(t("lb.pick", { n: k + 1, name: tx(y.p.name) })) + '">' +
-        '<img src="' + esc(O.cutout(y.look.slug, 640)) + '" alt="" width="' + y.look.w[0] + '" height="640" loading="lazy" decoding="async" draggable="false"></button>';
+        '<img src="' + esc(lookSrc(y.look, 640)) + '" alt="" width="' + y.look.w[0] + '" height="640" loading="lazy" decoding="async" draggable="false"' + (y.look.photo ? ' class="is-photo"' : "") + "></button>";
     }).join("");
     var arrow = function (d) {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
@@ -685,7 +743,10 @@
         '<span class="panel-copy"><span class="panel-title">' + esc(t(c.key)) + '</span><span class="panel-cta">' + esc(t("home.shopCat")) + "</span></span></a>";
     }).filter(Boolean);
     var panels = "";
-    for (var pi = 0; pi < panelList.length; pi += 2) panels += '<section class="panels" aria-label="' + esc(t("home.collections")) + '">' + panelList.slice(pi, pi + 2).join("") + "</section>";
+    for (var pi = 0; pi < panelList.length; pi += 2) {
+      var pair = panelList.slice(pi, pi + 2);
+      panels += '<section class="panels' + (pair.length === 1 ? " panels-1" : "") + '" aria-label="' + esc(t("home.collections")) + '">' + pair.join("") + "</section>";
+    }
     var splitP = O.data.bySlug(C.fittingProduct) || heroes[0];
     var splitSrc = splitP && splitP.images && splitP.images[0] ? splitP.images[0].replace(/-1080\.webp$/, "-hero.webp") : "";
     var values = [["home.why1t", "home.why1"], ["home.why2t", "home.why2"], ["home.why3t", "home.why3"]].map(function (v) {
@@ -694,7 +755,7 @@
 
     /* Computers get the boutique banner; phones get full-screen portraits that slowly cross-fade (each only loads where it shows) */
     var B = C.heroBanner && C.heroBannerOn !== false ? C.heroBanner : null;
-    var slides = heroes.slice(0, 3).map(function (p, i) {
+    var slides = heroes.slice(0, 5).map(function (p, i) {
       var src = p.images && p.images[0] ? p.images[0].replace(/-1080\.webp$/, "-hero.webp") : "";
       if (!src) return "";
       return '<picture class="hero-slide' + (i === 0 ? " is-on" : "") + '">' + (B ? '<source media="(min-width: 900px)" srcset="' + BLANK + '">' : "") +
@@ -813,11 +874,13 @@
     var top = [chip("all", t("cat.all"))].concat(O.menu.map(function (id) {
       if (id === "sale") return chip("sale", t("cat.sale"));
       var c = O.data.category(id);
-      var inGroup = c && c.children && (cat === id || c.children.indexOf(cat) !== -1);
-      return c ? chip(id, t(c.key), inGroup && cat !== id ? " chip-parent" : "") : "";
+      if (!c || (!catShown(id) && cat !== id)) return "";
+      var inGroup = c.children && (cat === id || c.children.indexOf(cat) !== -1);
+      return chip(id, t(c.key), inGroup && cat !== id ? " chip-parent" : "");
     })).join("");
     var c = O.data.category(cat), parent = c && c.parent ? O.data.category(c.parent) : c && c.children ? c : null;
-    var sub = parent ? '<div class="chips chips-sub">' + [chip(parent.id, t("cat.allEvening"))].concat(parent.children.map(function (k) { return chip(k, t(O.data.category(k).key)); })).join("") + "</div>" : "";
+    var kids = parent ? shownKids(parent) : [];
+    var sub = kids.length ? '<div class="chips chips-sub">' + [chip(parent.id, viewAllLabel(parent))].concat(kids.map(function (k) { return chip(k, t(O.data.category(k).key)); })).join("") + "</div>" : "";
     return '<div class="chips">' + top + "</div>" + sub;
   }
 
@@ -938,8 +1001,12 @@
             "</fieldset>" +
             '<div class="pdp-actions">' +
               '<button class="btn btn-block" type="submit" id="add-btn"' + (allOut ? " disabled" : "") + ">" + esc(t("product.add")) + "</button>" +
-              '<a class="btn btn-ghost btn-block" href="' + wa(t("wa.fitProduct", { name: refName(p) })) + '" target="_blank" rel="noopener">' + esc(t("product.fit")) + "</a>" +
+              (C.productButton === "fitting"
+                ? '<a class="btn btn-ghost btn-block" href="' + wa(t("wa.fitProduct", { name: refName(p) })) + '" target="_blank" rel="noopener">' + esc(t("product.fit")) + "</a>"
+                : allOut ? ""
+                : '<a class="btn btn-ghost btn-block btn-buy" id="buy-btn" href="' + wa(buyMessage(p, selectedSizeFor(p))) + '" target="_blank" rel="noopener">' + ICON.whatsapp + esc(t("product.buy")) + "</a>") +
             "</div>" +
+            (C.productButton !== "fitting" && !allOut ? '<p class="buy-note">' + esc(t("product.buyNote")) + "</p>" : "") +
           "</form>" +
           '<p class="tailor-line">' + ICON.scissors + "<span>" + esc(t("tailor.short")) + "</span></p>" +
           '<div class="accordion">' +
@@ -1364,10 +1431,22 @@
     toast(t("cart.added", { name: tx(p.name), size: sizeLabel(size) }), t("cart.view"));
   }
 
-  function showSizeError() {
+  /* "Buy on WhatsApp": the shop gets the piece, its number, the size, the price and a link, and calls back
+     to finish the purchase at the register in the boutique or with delivery. */
+  function pieceUrl(p) {
+    var key = "p-" + p.slug;
+    return "https://oscar-fashion.com/" + (O.seoPages && O.seoPages[key] ? key : "#" + key);
+  }
+  function selectedSizeFor(p) { var s = p.sizes || []; return s.length === 1 ? s[0] : ""; }
+  function buyMessage(p, size) {
+    var f = O.pricing.final(p, false);
+    return t("wa.buyProduct", { name: refName(p), size: size ? sizeLabel(size) : t("wa.sizeLater"), price: O.currency.ils(f.price), link: pieceUrl(p) });
+  }
+
+  function showSizeError(key) {
     var err = $("#size-error"), set = $("#size-set");
     if (!err) return;
-    err.textContent = t("product.sizeError");
+    err.textContent = t(key || "product.sizeError");
     err.hidden = false;
     set.setAttribute("aria-describedby", "size-error");
     var firstFree = $('#size-set input:not(:disabled)');
@@ -1637,6 +1716,13 @@
         hit.setAttribute("aria-pressed", String(zoomOn));
         var zimg = hit.querySelector("img");
         if (zimg) zimg.style.transformOrigin = zoomOn && e.clientX ? zoomOrigin(hit, e) : "";
+        return;
+      }
+      if ((hit = el.closest("#buy-btn"))) {
+        var bp = O.data.bySlug(O.state.route && O.state.route.slug), bsize = selectedSize();
+        if (!bp) return;
+        if (!bsize && (bp.sizes || []).length > 1) { e.preventDefault(); showSizeError("product.sizeErrorBuy"); return; }
+        hit.href = wa(buyMessage(bp, bsize));
         return;
       }
       if ((hit = el.closest("#buybar-add"))) {

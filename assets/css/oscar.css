@@ -998,3 +998,15 @@ body.at-hero .contact-btn:hover { background: #FFFFFF; color: #111111; border-co
 .seo-static { padding-block: calc(var(--header-h) + 3rem) 4rem; display: grid; gap: 1rem; }
 .seo-static h1 { font-size: var(--fs-xl); font-weight: 300; }
 .seo-static p { color: var(--muted); max-width: 46ch; }
+
+/* ───────────── Buy on WhatsApp (second button on a piece's page) ───────────── */
+.btn-buy { gap: .55rem; }
+.btn-buy svg { width: 1.1em; height: 1.1em; flex: none; }
+.buy-note { margin-block-start: .65rem; color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; max-width: 44ch; }
+
+/* A lone collection photo on the home page fills the whole screen width */
+@media (min-width: 900px) { .panels.panels-1 { grid-template-columns: 1fr; } }
+
+/* Lookbook pieces without a cut-out show their own photo, as a framed print on the stage */
+.lb-look.is-photo img { height: 86%; margin-block-start: 7%; aspect-ratio: 3 / 4; object-fit: cover; filter: none; box-shadow: 0 22px 40px -18px rgba(0, 0, 0, .35); }
+.lb-thumb img.is-photo { object-fit: cover; aspect-ratio: 3 / 4; }
