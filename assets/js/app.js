@@ -502,7 +502,9 @@
         (label ? '<div class="card-badges"><span class="badge">' + esc(label) + "</span></div>" : "") + "</div>" +
       '<div class="card-body">' +
         '<h3 class="card-name"><a href="#p-' + esc(p.slug) + '" data-card>' + esc(tx(p.name)) + "</a></h3>" +
-        '<p class="card-price">' + amountHTML(f.price, f.original) + "</p>" +
+        '<p class="card-price">' + amountHTML(f.price, f.original) +
+          /* The piece's number, quietly at the far end of the price line: what the shop and the WhatsApp bot call it */
+          (p.id ? '<span class="card-ref"><span class="sr-only">' + esc(t("product.ref")) + ' </span><span dir="ltr">#' + p.id + "</span></span>" : "") + "</p>" +
       "</div></article>";
   }
 
@@ -540,7 +542,12 @@
   }
   function lookDetail(x, i, n) {
     var p = x.p, f = O.pricing.final(p, false), sizes = sizeSpan(p);
-    return '<p class="lb-count" aria-hidden="true"><b>' + two(i + 1) + "</b><span> / " + two(n) + "</span></p>" +
+    /* The piece's own number (#13, the same on its page, in WhatsApp and in the panel), not its place in the carousel:
+       the progress bar under the stage already shows where you are. Pieces without a number keep the old "03 / 26". */
+    var count = p.id
+      ? '<p class="lb-count lb-ref"><span>' + esc(t("product.ref")) + ' </span><b dir="ltr">#' + p.id + "</b></p>"
+      : '<p class="lb-count" aria-hidden="true"><b>' + two(i + 1) + "</b><span> / " + two(n) + "</span></p>";
+    return count +
       '<p class="lb-cat">' + esc(catLabel(primaryCat(p))) + "</p>" +
       '<h3 class="lb-name">' + esc(tx(p.name)) + "</h3>" +
       '<p class="lb-meta">' + esc(tx(p.color)) +
